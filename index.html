@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Local Task Manager</title>
+    <!-- Use a simple, clean font and a modern color palette with Tailwind CSS for a great look -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the app container */
+        .app-container {
+            max-width: 768px;
+            margin: auto;
+        }
+
+        /* Styling for the task list items */
+        .task-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        /* Style for completed tasks */
+        .completed {
+            text-decoration: line-through;
+            color: #9ca3af;
+        }
+
+        /* Style for the 'due-soon' highlight */
+        .due-soon {
+            border-left: 4px solid #ef4444;
+            background-color: #fee2e2;
+        }
+
+        /* Basic styling for buttons with hover effects */
+        .button {
+            padding: 0.5rem 1rem;
+            border-radius: 9999px;
+            font-weight: 500;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        .add-button {
+            background-color: #3b82f6;
+            color: white;
+            box-shadow: 0 4px 6px -1px rgb(59 130 246 / 0.1), 0 2px 4px -2px rgb(59 130 246 / 0.1);
+        }
+        .add-button:hover { background-color: #2563eb; transform: translateY(-1px); }
+        
+        .complete-button {
+            background-color: #10b981;
+            color: white;
+            box-shadow: 0 4px 6px -1px rgb(16 185 129 / 0.1), 0 2px 4px -2px rgb(16 185 129 / 0.1);
+        }
+        .complete-button:hover { background-color: #059669; transform: translateY(-1px); }
+
+        .delete-button {
+            background-color: #ef4444;
+            color: white;
+            box-shadow: 0 4px 6px -1px rgb(239 68 68 / 0.1), 0 2px 4px -2px rgb(239 68 68 / 0.1);
+        }
+        .delete-button:hover { background-color: #dc2626; transform: translateY(-1px); }
+
+        /* Style for the message box */
+        #messageBox {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 1rem 2rem;
+            border-radius: 0.5rem;
+            background-color: #333;
+            color: white;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            pointer-events: none;
+        }
+
+        #messageBox.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-4 font-sans">
+
+    <!-- Message box for user feedback -->
+    <div id="messageBox" class="hidden"></div>
+
+    <!-- Main application container -->
+    <div class="app-container bg-white shadow-xl rounded-2xl p-6 md:p-10 mt-8">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">Awais's Task Manager</h1>
+
+        <!-- Input and Add Task button -->
+        <div class="flex flex-col sm:flex-row gap-4 mb-6 items-end">
+            <!-- Task Name Input -->
+            <div class="flex-grow w-full sm:w-2/3">
+                <label for="taskInput" class="block text-sm font-medium text-gray-700 mb-1">Task Name</label>
+                <input type="text" id="taskInput" placeholder="Add a new task..."
+                       class="w-full p-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:border-blue-500 transition-colors">
+            </div>
+            <!-- Deadline Input -->
+            <div class="w-full sm:w-1/3">
+                <label for="deadlineInput" class="block text-sm font-medium text-gray-700 mb-1">Deadline (Optional)</label>
+                <input type="datetime-local" id="deadlineInput"
+                       class="w-full p-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:border-blue-500 transition-colors">
+            </div>
+            <button onclick="addTask()" class="add-button rounded-lg w-full sm:w-48 px-6 py-3 mt-4 sm:mt-0">Add Task</button>
+        </div>
+
+        <!-- Tag selection for new tasks -->
+        <div class="flex flex-wrap justify-center gap-4 mb-6">
+            <div class="flex items-center">
+                <input type="radio" id="general" name="taskTag" value="general task" checked
+                       class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300">
+                <label for="general" class="ml-2 text-sm font-medium text-gray-700">General Task</label>
+            </div>
+            <div class="flex items-center">
+                <input type="radio" id="quiz" name="taskTag" value="quiz"
+                       class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300">
+                <label for="quiz" class="ml-2 text-sm font-medium text-gray-700">Quiz</label>
+            </div>
+            <div class="flex items-center">
+                <input type="radio" id="assignment" name="taskTag" value="assignment"
+                       class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300">
+                <label for="assignment" class="ml-2 text-sm font-medium text-gray-700">Assignment</label>
+            </div>
+            <div class="flex items-center">
+                <input type="radio" id="presentation" name="taskTag" value="presentation"
+                       class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300">
+                <label for="presentation" class="ml-2 text-sm font-medium text-gray-700">Presentation</label>
+            </div>
+        </div>
+
+        <!-- Task containers for each category -->
+        <div class="space-y-6">
+            <div>
+                <h2 class="text-xl font-bold mb-2 text-gray-700">General Tasks</h2>
+                <ul id="generalTaskList" class="list-none p-0 m-0 border border-gray-200 rounded-lg overflow-hidden"></ul>
+            </div>
+            <div>
+                <h2 class="text-xl font-bold mb-2 text-gray-700">Quizzes</h2>
+                <ul id="quizTaskList" class="list-none p-0 m-0 border border-gray-200 rounded-lg overflow-hidden"></ul>
+            </div>
+            <div>
+                <h2 class="text-xl font-bold mb-2 text-gray-700">Assignments</h2>
+                <ul id="assignmentTaskList" class="list-none p-0 m-0 border border-gray-200 rounded-lg overflow-hidden"></ul>
+            </div>
+            <div>
+                <h2 class="text-xl font-bold mb-2 text-gray-700">Presentations</h2>
+                <ul id="presentationTaskList" class="list-none p-0 m-0 border border-gray-200 rounded-lg overflow-hidden"></ul>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        /**
+         * Shows a message box with the given message.
+         * @param {string} message The message to display.
+         */
+        function showMessageBox(message) {
+            const messageBox = document.getElementById('messageBox');
+            messageBox.textContent = message;
+            messageBox.classList.remove('hidden');
+            messageBox.classList.add('show');
+            setTimeout(() => {
+                messageBox.classList.remove('show');
+                setTimeout(() => messageBox.classList.add('hidden'), 500);
+            }, 3000);
+        }
+
+        // --- Core Task Management Functions ---
+
+        /**
+         * Retrieves tasks from local storage.
+         * @returns {Array<Object>} An array of task objects.
+         */
+        function getTasks() {
+            try {
+                return JSON.parse(localStorage.getItem('tasks')) || [];
+            } catch (e) {
+                console.error("Could not parse tasks from local storage.", e);
+                return [];
+            }
+        }
+
+        /**
+         * Saves the current tasks array to local storage.
+         * @param {Array<Object>} tasks The array of task objects to save.
+         */
+        function saveTasks(tasks) {
+            localStorage.setItem('tasks', JSON.stringify(tasks));
+        }
+
+        /**
+         * Renders all tasks to the appropriate lists on the page.
+         */
+        function renderTasks() {
+            // Clear all task lists
+            document.getElementById('generalTaskList').innerHTML = '';
+            document.getElementById('quizTaskList').innerHTML = '';
+            document.getElementById('assignmentTaskList').innerHTML = '';
+            document.getElementById('presentationTaskList').innerHTML = '';
+
+            const tasks = getTasks();
+            
+            // Sort tasks: completed tasks at the bottom, and within that, by creation date
+            const sortedTasks = tasks.sort((a, b) => {
+                if (a.completed !== b.completed) {
+                    return a.completed - b.completed; // false comes before true
+                }
+                return new Date(a.creationDate) - new Date(b.creationDate); // sort by creation date
+            });
+
+            // Map tags to their corresponding list IDs
+            const tagMap = {
+                'general task': 'generalTaskList',
+                'quiz': 'quizTaskList',
+                'assignment': 'assignmentTaskList',
+                'presentation': 'presentationTaskList'
+            };
+
+            sortedTasks.forEach((task, index) => {
+                const li = document.createElement('li');
+                li.className = `task-item bg-white hover:bg-gray-50 transition-colors`;
+                
+                // Add the 'completed' class if the task is done
+                if (task.completed) {
+                    li.classList.add('completed');
+                } else if (task.deadline) {
+                    // Check if the task is due soon and add highlight
+                    const now = new Date();
+                    const deadlineDate = new Date(task.deadline);
+                    const diffInMilliseconds = deadlineDate.getTime() - now.getTime();
+                    const oneDayInMilliseconds = 24 * 60 * 60 * 1000;
+                    
+                    if (diffInMilliseconds > 0 && diffInMilliseconds <= oneDayInMilliseconds) {
+                        li.classList.add('due-soon');
+                    }
+                }
+
+                // Format the deadline for display
+                const deadlineDisplay = task.deadline 
+                    ? `<div class="text-xs text-gray-500 mt-1">Due: ${new Date(task.deadline).toLocaleString()}</div>`
+                    : '';
+                
+                li.innerHTML = `
+                    <div class="flex-grow">
+                        <span class="text-lg truncate mr-4 block">${task.text}</span>
+                        ${deadlineDisplay}
+                    </div>
+                    <div class="flex space-x-2 items-center">
+                        <button onclick="toggleCompleted(${index})" class="complete-button">
+                            ${task.completed ? 'Undo' : 'Complete'}
+                        </button>
+                        <button onclick="deleteTask(${index})" class="delete-button">
+                            Delete
+                        </button>
+                    </div>
+                `;
+                // Append task to the correct list based on its tag
+                const listId = tagMap[task.tag] || tagMap['general task']; // Default to general if tag is missing
+                document.getElementById(listId).appendChild(li);
+            });
+
+            // Add "no tasks" messages after rendering
+            if (tasks.filter(t => t.tag === 'general task' && !t.completed).length === 0) {
+                document.getElementById('generalTaskList').innerHTML = `<li class="task-item text-gray-500">No general tasks yet!</li>`;
+            }
+            if (tasks.filter(t => t.tag === 'quiz' && !t.completed).length === 0) {
+                document.getElementById('quizTaskList').innerHTML = `<li class="task-item text-gray-500">No quizzes yet!</li>`;
+            }
+            if (tasks.filter(t => t.tag === 'assignment' && !t.completed).length === 0) {
+                document.getElementById('assignmentTaskList').innerHTML = `<li class="task-item text-gray-500">No assignments yet!</li>`;
+            }
+            if (tasks.filter(t => t.tag === 'presentation' && !t.completed).length === 0) {
+                document.getElementById('presentationTaskList').innerHTML = `<li class="task-item text-gray-500">No presentations yet!</li>`;
+            }
+        }
+
+        /**
+         * Adds a new task to the tasks array and saves it.
+         */
+        function addTask() {
+            const taskInput = document.getElementById('taskInput');
+            const taskText = taskInput.value.trim();
+            const deadlineInput = document.getElementById('deadlineInput');
+            const deadlineText = deadlineInput.value;
+            const selectedTag = document.querySelector('input[name="taskTag"]:checked').value;
+
+            if (taskText === '') {
+                showMessageBox("Please enter a task name.");
+                return;
+            }
+
+            const tasks = getTasks();
+            tasks.push({
+                text: taskText,
+                completed: false,
+                creationDate: new Date().toISOString(),
+                deadline: deadlineText || null, // Add the optional deadline
+                tag: selectedTag // Add the selected tag
+            });
+            saveTasks(tasks);
+            taskInput.value = '';
+            deadlineInput.value = ''; // Clear the deadline input
+            document.getElementById('general').checked = true; // Reset tag selection
+            renderTasks();
+            showMessageBox("Task added successfully!");
+        }
+
+        /**
+         * Toggles the 'completed' status of a task by its index.
+         * @param {number} index The index of the task to toggle.
+         */
+        function toggleCompleted(index) {
+            const tasks = getTasks();
+            if (index >= 0 && index < tasks.length) {
+                tasks[index].completed = !tasks[index].completed;
+                if (tasks[index].completed) {
+                    tasks[index].completionDate = new Date().toISOString();
+                } else {
+                    delete tasks[index].completionDate;
+                }
+                saveTasks(tasks);
+                renderTasks();
+                showMessageBox(`Task marked as ${tasks[index].completed ? 'complete' : 'incomplete'}.`);
+            }
+        }
+
+        /**
+         * Deletes a task by its index from the array.
+         * @param {number} index The index of the task to delete.
+         */
+        function deleteTask(index) {
+            let tasks = getTasks();
+            if (index >= 0 && index < tasks.length) {
+                tasks.splice(index, 1);
+                saveTasks(tasks);
+                renderTasks();
+                showMessageBox("Task deleted!");
+            }
+        }
+
+        /**
+         * Removes completed tasks that are older than 30 days.
+         */
+        function removeOldCompletedTasks() {
+            let tasks = getTasks();
+            const now = new Date();
+            tasks = tasks.filter(task => {
+                if (task.completed && task.completionDate) {
+                    const completionDate = new Date(task.completionDate);
+                    const diffTime = Math.abs(now - completionDate);
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    return diffDays <= 30;
+                }
+                return true;
+            });
+            saveTasks(tasks);
+        }
+
+        // --- Initializer ---
+        /**
+         * Initializes the app on page load.
+         */
+        function initApp() {
+            // Remove old completed tasks to keep the list clean
+            removeOldCompletedTasks();
+            // Initial rendering of tasks from local storage
+            renderTasks();
+            
+            // Set up a timer to check for due dates every minute
+            setInterval(renderTasks, 60000);
+        }
+
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
