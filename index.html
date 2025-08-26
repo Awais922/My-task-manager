@@ -105,7 +105,8 @@
             <div class="w-full sm:w-1/3">
                 <label for="deadlineInput" class="block text-sm font-medium text-gray-700 mb-1">Deadline (Optional)</label>
                 <input type="datetime-local" id="deadlineInput"
-                       class="w-full p-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:border-blue-500 transition-colors">
+                        class="w-full p-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:border-blue-500 transition-colors"
+                        min="">
             </div>
             <button onclick="addTask()" class="add-button rounded-lg w-full sm:w-48 px-6 py-3 mt-4 sm:mt-0">Add Task</button>
         </div>
@@ -193,7 +194,20 @@
         function saveTasks(tasks) {
             localStorage.setItem('tasks', JSON.stringify(tasks));
         }
-
+        function editTask(index) {
+            const tasks = getTasks();
+            const task = tasks[index];
+            const newText = prompt("Edit task text:", task.text);
+            if (newText === null) return; // Cancelled
+            const newDeadline = prompt("Edit deadline (YYYY-MM-DDTHH:MM)[optional]:", task.deadline || "");
+            if (newText.trim() !== "") {
+                task.text = newText.trim();
+                task.deadline = newDeadline || null;
+                saveTasks(tasks);
+                renderTasks();
+                showMessageBox("Task updated!");
+            }
+        }
         /**
          * Renders all tasks to the appropriate lists on the page.
          */
@@ -252,12 +266,11 @@
                         ${deadlineDisplay}
                     </div>
                     <div class="flex space-x-2 items-center">
-                        <button onclick="toggleCompleted(${index})" class="complete-button">
+                        <button onclick="toggleCompleted(${index})" class="button complete-button">
                             ${task.completed ? 'Undo' : 'Complete'}
                         </button>
-                        <button onclick="deleteTask(${index})" class="delete-button">
-                            Delete
-                        </button>
+                        ${!task.completed ? `<button onclick="editTask(${index})" class="button bg-yellow-400 text-white">Edit</button>` : ''}
+                        <button onclick="deleteTask(${index})" class="button delete-button">Delete</button>
                     </div>
                 `;
                 // Append task to the correct list based on its tag
@@ -266,18 +279,17 @@
             });
 
             // Add "no tasks" messages after rendering
-            if (tasks.filter(t => t.tag === 'general task' && !t.completed).length === 0) {
-                document.getElementById('generalTaskList').innerHTML = `<li class="task-item text-gray-500">No general tasks yet!</li>`;
-            }
-            if (tasks.filter(t => t.tag === 'quiz' && !t.completed).length === 0) {
-                document.getElementById('quizTaskList').innerHTML = `<li class="task-item text-gray-500">No quizzes yet!</li>`;
-            }
-            if (tasks.filter(t => t.tag === 'assignment' && !t.completed).length === 0) {
-                document.getElementById('assignmentTaskList').innerHTML = `<li class="task-item text-gray-500">No assignments yet!</li>`;
-            }
-            if (tasks.filter(t => t.tag === 'presentation' && !t.completed).length === 0) {
-                document.getElementById('presentationTaskList').innerHTML = `<li class="task-item text-gray-500">No presentations yet!</li>`;
-            }
+            ['generalTaskList', 'quizTaskList', 'assignmentTaskList', 'presentationTaskList'].forEach(listId => {
+                const list = document.getElementById(listId);
+                if (list.children.length === 0) {
+                    let msg = '';
+                    if (listId === 'generalTaskList') msg = 'No general tasks yet!';
+                    if (listId === 'quizTaskList') msg = 'No quizzes yet!';
+                    if (listId === 'assignmentTaskList') msg = 'No assignments yet!';
+                    if (listId === 'presentationTaskList') msg = 'No presentations yet!';
+                    list.innerHTML = `<li class="task-item text-gray-500">${msg}</li>`;
+                }
+            });
         }
 
         /**
@@ -367,11 +379,13 @@
          * Initializes the app on page load.
          */
         function initApp() {
+            // Set min date for deadline input to prevent past dates
+            document.getElementById('deadlineInput').min = new Date().toISOString().slice(0,16);
+
             // Remove old completed tasks to keep the list clean
             removeOldCompletedTasks();
             // Initial rendering of tasks from local storage
             renderTasks();
-            
             // Set up a timer to check for due dates every minute
             setInterval(renderTasks, 60000);
         }
